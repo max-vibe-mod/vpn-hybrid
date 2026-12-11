@@ -48,7 +48,7 @@ final class ConfigBuilderTests: XCTestCase {
             Node(tag: "1", name: "LTE White", protocolName: "vless", server: "a.com", port: 443, kind: "outbound", body: "{}"),
             Node(tag: "2", name: "NL Reality", protocolName: "vless", server: "b.com", port: 443, kind: "outbound", body: "{}"),
         ]
-        let pool = NodePolicy.pool(nodes, selectedTag: "auto")
+        let pool = NodePolicy.pool(nodes: nodes, selectedTag: "auto")
         XCTAssertEqual(pool.first?.tag, "2")
     }
 
