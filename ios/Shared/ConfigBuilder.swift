@@ -39,7 +39,7 @@ public enum ConfigBuilder {
             let filtered = nodes.filter { $0.tag == selectedTag }
             chosen = filtered.isEmpty ? nodes : filtered
         } else {
-            chosen = NodePolicy.pool(nodes, selectedTag: "auto", speeds: speeds, delays: delays, lastGood: lastGood)
+            chosen = NodePolicy.pool(nodes: nodes, selectedTag: "auto", speeds: speeds, delays: delays, lastGood: lastGood)
         }
 
         var outbounds: [[String: Any]] = []
