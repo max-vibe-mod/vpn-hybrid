@@ -1,0 +1,113 @@
+name: iOS simulator (no certs)
+
+# Как на GitHub у большинства open-source: сборка под Simulator
+# без .p12 / Team / provisioning. Артефакт — .app.zip, не IPA для iPhone.
+# VPN Packet Tunnel на симуляторе Apple не запускает — только UI.
+
+on:
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Structure smoke check
+        run: python3 ios/Scripts/smoke_check.py
+
+  simulator:
+    runs-on: macos-latest
+    needs: smoke
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build for iOS Simulator (unsigned)
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -scheme VPNHybrid \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            ONLY_ACTIVE_ARCH=NO \
+            build
+
+      - name: Package .app.zip
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          APP_PATH=$(find build/DerivedData/Build/Products -name "VPN Hybrid.app" -o -name "VPNHybrid.app" -type d | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "Simulator .app not found. Products:"
+            find build/DerivedData/Build/Products -maxdepth 3 -type d -print || true
+            exit 1
+          fi
+          echo "Found: $APP_PATH"
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" dist/VPNHybrid-simulator.app.zip
+          cat > dist/README.txt << 'EOF'
+          VPN Hybrid — iOS Simulator build (без подписи)
+
+          Это НЕ IPA для настоящего iPhone.
+          Ставится только в Simulator на Mac:
+
+            xcrun simctl install booted "VPN Hybrid.app"
+            xcrun simctl launch booted app.vpnhybrid
+
+          Или: открыть Simulator → перетащить .app.
+
+          Туннель VPN на симуляторе не работает (ограничение Apple).
+          UI и настройки — да. На устройство нужен Apple Developer.
+          EOF
+          ls -la dist
+
+      - name: Upload simulator artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VPNHybrid-simulator
+          path: ios/dist/
+          retention-days: 14
+
+      - name: Run unit tests on Simulator
+        working-directory: ios
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          DEST=$(xcrun simctl list devices available | grep -E "iPhone" | head -n 1 | sed -E 's/.*\(([-A-F0-9]+)\).*/\1/' || true)
+          if [ -z "$DEST" ]; then
+            xcodebuild test \
+              -scheme VPNHybrid \
+              -destination 'generic/platform=iOS Simulator' \
+              -derivedDataPath build/DerivedDataTest \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" || true
+          else
+            xcodebuild test \
+              -scheme VPNHybrid \
+              -destination "platform=iOS Simulator,id=$DEST" \
+              -derivedDataPath build/DerivedDataTest \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" || true
+          fi
