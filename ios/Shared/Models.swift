@@ -35,18 +35,36 @@ public struct Node: Codable, Identifiable, Hashable, Sendable {
 }
 
 public struct SubMeta: Codable, Hashable, Sendable {
-    public var title: String = ""
-    public var upload: Int64 = 0
-    public var download: Int64 = 0
-    public var total: Int64 = 0
-    public var expire: Int64 = 0
-    public var supportUrl: String = ""
-    public var webUrl: String = ""
+    public var title: String
+    public var upload: Int64
+    public var download: Int64
+    public var total: Int64
+    public var expire: Int64
+    public var supportUrl: String
+    public var webUrl: String
 
     public enum CodingKeys: String, CodingKey {
         case title, upload, download, total, expire
         case supportUrl = "support"
         case webUrl = "web"
+    }
+
+    public init(
+        title: String = "",
+        upload: Int64 = 0,
+        download: Int64 = 0,
+        total: Int64 = 0,
+        expire: Int64 = 0,
+        supportUrl: String = "",
+        webUrl: String = ""
+    ) {
+        self.title = title
+        self.upload = upload
+        self.download = download
+        self.total = total
+        self.expire = expire
+        self.supportUrl = supportUrl
+        self.webUrl = webUrl
     }
 }
 
